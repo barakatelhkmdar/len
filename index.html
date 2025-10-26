@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gauss-Jordan Solver (Clean Format)</title>
+    <style>
+        /* CSS Styling */
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 20px;
+            background-color: #f4f7f6;
+            color: #333;
+            text-align: left; 
+        }
+        .container {
+            max-width: 900px;
+            margin: auto;
+            background: #fff;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+        h1 {
+            color: #007bff;
+            border-bottom: 2px solid #007bff;
+            padding-bottom: 10px;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: bold;
+        }
+        input[type="number"] {
+            padding: 10px;
+            margin-bottom: 20px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            width: 100px;
+            text-align: center;
+        }
+        button {
+            background-color: #28a745;
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: background-color 0.3s;
+            margin-top: 10px;
+        }
+        button:hover {
+            background-color: #218838;
+        }
+        #matrix-setup {
+            margin-top: 20px;
+        }
+        .matrix-grid {
+            display: grid;
+            gap: 10px;
+            margin-bottom: 20px;
+            padding: 15px;
+            border: 1px solid #007bff;
+            border-radius: 5px;
+            background-color: #fafafa;
+            overflow-x: auto;
+        }
+        .matrix-grid input {
+            width: 100%;
+            box-sizing: border-box;
+            text-align: center;
+            border: 1px solid #ccc;
+            padding: 8px;
+        }
+        .equals-separator {
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5em; 
+            color: #007bff;
+            border-right: 2px solid #007bff; 
+            padding: 0 5px;
+            background-color: #e6f0ff;
+        }
+        #results {
+            margin-top: 30px;
+            padding: 20px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            background-color: #e9ecef;
+        }
+        .result-header {
+            font-size: 1.2em;
+            margin-bottom: 15px;
+            font-weight: bold;
+            color: #007bff;
+        }
+        .solution-list {
+            list-style: none;
+            padding: 0;
+            margin-top: 10px;
+        }
+        .solution-list li {
+            background: #d4edda;
+            color: #155724;
+            padding: 8px;
+            margin-bottom: 5px;
+            border-radius: 4px;
+        }
+        #rref-matrix {
+            font-family: 'Courier New', Courier, monospace;
+            white-space: pre;
+            border: 1px solid #c3e6cb;
+            padding: 10px;
+            background: #f7fff9;
+            overflow-x: auto;
+            margin-bottom: 15px;
+        }
+        #steps-output {
+            background: #fff; 
+            padding: 15px; 
+            border: 1px solid #ddd; 
+            border-radius: 5px; 
+            font-size: 0.9em;
+            overflow-x: auto;
+            white-space: pre-wrap;
+            font-family: 'Courier New', Courier, monospace;
+        }
+        .op-title {
+            font-weight: bold;
+            color: #333;
+            margin-top: 10px;
+            margin-bottom: 5px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>Gauss-Jordan Elimination Solver</h1>
+
+        <label for="num-equations">Step 1: Enter the number of equations (N):</label>
+        <input type="number" id="num-equations" min="2" value="3" oninput="createMatrixInput()">
+        
+        <div id="matrix-setup">
+            </div>
+
+        <button onclick="solve()">Solve Matrix</button>
+        
+        <div id="steps-container" style="margin-top: 30px;">
+            <div class="result-header" style="color: #6c757d;">Elementary Row Operations:</div>
+            <pre id="steps-output"></pre>
+        </div>
+
+        <div id="results">
+            <div class="result-header">Final Solution:</div>
+            <p id="solution-type">Please enter the matrix and press "Solve".</p>
+            <pre id="rref-matrix"></pre>
+            <ul class="solution-list" id="solution-values"></ul>
+        </div>
+
+    </div>
+
+    <script>
+        // ----------------------------------------------------
+        // DOM Variables and Constants
+        // ----------------------------------------------------
+
+        const numEquationsInput = document.getElementById('num-equations');
+        const matrixSetupDiv = document.getElementById('matrix-setup');
+        const solutionTypeP = document.getElementById('solution-type');
+        const solutionValuesUl = document.getElementById('solution-values');
+        const rrefMatrixP = document.getElementById('rref-matrix');
+        const stepsOutputPre = document.getElementById('steps-output');
+        const EPSILON = 1e-9; 
+
+        // ----------------------------------------------------
+        // Part 1: Matrix Input/Read (DOM)
+        // ----------------------------------------------------
+
+        function createMatrixInput() {
+            const N = parseInt(numEquationsInput.value);
+            
+            if (N < 2 || isNaN(N) || N > 10) {
+                matrixSetupDiv.innerHTML = '<p style="color:red;">The number of equations must be between 2 and 10.</p>';
+                return;
+            }
+
+            let html = '<p>Step 2: Enter Coefficients and Constants:</p>';
+            
+            const gridColumnsStyle = `grid-template-columns: repeat(${N}, 1fr) auto 1fr;`;
+            
+            html += `<div class="matrix-grid" style="${gridColumnsStyle}">`;
+
+            for (let i = 0; i < N; i++) {
+                for (let j = 0; j < N; j++) {
+                    let defaultValue = (i === j) ? '1' : '0'; 
+                    html += `<input type="number" step="any" id="m-${i}-${j}" placeholder="x${j + 1}" value="${defaultValue}">`;
+                }
+                
+                html += `<div class="equals-separator">| =</div>`; 
+                
+                html += `<input type="number" step="any" id="m-${i}-${N}" placeholder="b${i + 1}" value="${i + 1}">`; 
+            }
+            html += '</div>';
+            matrixSetupDiv.innerHTML = html;
+        }
+
+        function readMatrixFromDOM() {
+            const N = parseInt(numEquationsInput.value);
+            const matrix = [];
+            
+            for (let i = 0; i < N; i++) {
+                const row = [];
+                for (let j = 0; j < N + 1; j++) {
+                    const inputElement = document.getElementById(`m-${i}-${j}`);
+                    if (!inputElement) return null;
+                    
+                    const value = parseFloat(inputElement.value);
+                    if (isNaN(value)) {
+                         alert('Please enter valid numbers in all fields.');
+                         return null;
+                    }
+                    row.push(value); 
+                }
+                matrix.push(row);
+            }
+            return matrix;
+        }
+
+        window.onload = createMatrixInput;
+
+
+        // ----------------------------------------------------
+        // Part 2: Gauss-Jordan Algorithm (with Clean Steps)
+        // ----------------------------------------------------
+
+        // Helper function to format matrix for display
+        function formatMatrix(M) {
+            let matrixStr = '';
+            M.forEach(row => {
+                const rowStr = row.map((val, index) => {
+                    const roundedVal = Math.round(val * 1000) / 1000;
+                    const displayVal = String(roundedVal).padEnd(6);
+                    
+                    if (index === M[0].length - 1) {
+                        return `| ${displayVal}`;
+                    }
+                    return displayVal;
+                }).join(' ');
+                matrixStr += rowStr + '\n';
+            });
+            return matrixStr;
+        }
+        
+        // Helper function to format equations for display
+        function formatEquations(M, N) {
+            let equationStr = 'System of Equations:\n';
+            for (let i = 0; i < M.length; i++) {
+                let rowEq = '';
+                let hasCoefficient = false;
+                for (let j = 0; j < N; j++) {
+                    const coeff = Math.round(M[i][j] * 1000) / 1000;
+                    if (Math.abs(coeff) > EPSILON) {
+                        if (hasCoefficient && coeff > 0) {
+                            rowEq += ' + ';
+                        } else if (coeff < 0) {
+                            rowEq += ' - ';
+                        }
+                        
+                        const absCoeff = Math.abs(coeff);
+                        if (absCoeff !== 1 || j === N - 1 || j < N-1 && Math.abs(absCoeff - 1) > EPSILON) { // Print 1s only if not the pivot element's variable
+                            rowEq += absCoeff;
+                        }
+
+                        rowEq += `x_${j + 1}`;
+                        hasCoefficient = true;
+                    }
+                }
+                
+                const constant = Math.round(M[i][N] * 1000) / 1000;
+                
+                if (!hasCoefficient) {
+                    rowEq = '0';
+                }
+                
+                equationStr += `${rowEq} = ${constant}\n`;
+            }
+            return equationStr;
+        }
+
+
+        function solveGaussJordanWithSteps(initialMatrix) {
+            let A = initialMatrix.map(row => [...row]); 
+            const numRows = A.length;
+            const numCols = A[0].length; 
+            const N = numCols - 1; 
+            let pivotRow = 0; 
+            const steps = []; 
+
+            steps.push(formatEquations(A, N)); // Display initial equations
+            steps.push('Initial Augmented Matrix [A|b]:\n' + formatMatrix(A));
+
+            // Conversion to RREF
+            for (let pivotCol = 0; pivotCol < N && pivotRow < numRows; pivotCol++) 
+            {
+                steps.push(`\n=======================================\nWorking on Column C${pivotCol + 1}`);
+
+                // 1. Find a non-zero pivot row
+                let i = pivotRow;
+                while (i < numRows && Math.abs(A[i][pivotCol]) < EPSILON) {
+                    i++;
+                }
+
+                if (i < numRows) {
+                    // 2. Swap rows if necessary
+                    if (i !== pivotRow) {
+                        steps.push(`Operation: R${pivotRow + 1} <-> R${i + 1}`);
+                        steps.push(formatEquations(A, N)); // Display equations before swap
+                        [A[pivotRow], A[i]] = [A[i], A[pivotRow]]; 
+                        steps.push('Matrix State:\n' + formatMatrix(A));
+                    }
+
+                    // 3. Make the pivot element equal to 1
+                    let pivotValue = A[pivotRow][pivotCol];
+                    if (Math.abs(pivotValue - 1) > EPSILON) {
+                        const roundedPivot = Math.round(pivotValue * 1000) / 1000;
+                        steps.push(`Operation: R${pivotRow + 1} -> R${pivotRow + 1} / ${roundedPivot}`);
+                        for (let j = pivotCol; j < numCols; j++) {
+                            A[pivotRow][j] /= pivotValue;
+                        }
+                        steps.push('Matrix State:\n' + formatMatrix(A));
+                    }
+                    
+                    // 4. Zero out the rest of the column (above and below the pivot)
+                    for (let k = 0; k < numRows; k++) {
+                        if (k !== pivotRow && Math.abs(A[k][pivotCol]) > EPSILON)
+                        {
+                            let factor = A[k][pivotCol];
+                            const factorRounded = Math.round(factor * 1000) / 1000;
+                            
+                            // The operation R_k <- R_k - factor * R_pivotRow
+                            steps.push(`Operation: R${k + 1} -> R${k + 1} - (${factorRounded}) * R${pivotRow + 1}`);
+                            
+                            for (let j = pivotCol; j < numCols; j++) {
+                                A[k][j] -= factor * A[pivotRow][j];
+                                if (Math.abs(A[k][j]) < EPSILON) {
+                                    A[k][j] = 0;
+                                }
+                            }
+                            steps.push('Matrix State:\n' + formatMatrix(A));
+                        }
+                    }
+                    pivotRow++;
+                }
+            }
+
+            // 5. Determine Solution Type
+            const result = { matrix: A, solutionType: 'Unique Solution', steps: steps };
+            const solution = new Array(N).fill(null); 
+            let numPivots = 0;
+
+            for (let i = 0; i < numRows; i++) {
+                let isZeroRowCoeffs = true;
+                let pivotFoundInRow = -1;
+                
+                for (let j = 0; j < N; j++) {
+                    if (Math.abs(A[i][j]) > EPSILON) { 
+                        isZeroRowCoeffs = false;
+                        if (pivotFoundInRow === -1) {
+                           pivotFoundInRow = j;
+                        }
+                    }
+                }
+
+                if (isZeroRowCoeffs) {
+                    let lastCol = A[i][N];
+                    if (Math.abs(lastCol) > EPSILON) {
+                        // Case: [0 0 ... | non-zero] => No Solution
+                        result.solutionType = 'No Solution';
+                        return result;
+                    } else {
+                        // Case: [0 0 ... | 0] => Infinitely Many Solutions
+                        result.solutionType = 'Infinitely Many Solutions';
+                    }
+                } else if (pivotFoundInRow !== -1) {
+                    solution[pivotFoundInRow] = A[i][N];
+                    numPivots++;
+                }
+            }
+            
+            // Check for more variables than pivots
+            if (numPivots < N) {
+                result.solutionType = 'Infinitely Many Solutions';
+            }
+
+            if (result.solutionType === 'Unique Solution') {
+                result.solution = solution;
+            } 
+            
+            return result;
+        }
+
+
+        // ----------------------------------------------------
+        // Part 3: Main Solve Function (Clean Display)
+        // ----------------------------------------------------
+
+        function getSolutionText(type) {
+            switch (type) {
+                case 'Unique Solution': return 'Unique Solution';
+                case 'No Solution': return 'No Solution (Inconsistent System)';
+                case 'Infinitely Many Solutions': return 'Infinitely Many Solutions';
+                default: return 'Unknown';
+            }
+        }
+        function getSolutionColor(type) {
+             switch (type) {
+                case 'Unique Solution': return '#1e7e34';
+                case 'No Solution': return '#dc3545';
+                case 'Infinitely Many Solutions': return '#ffc107';
+                default: return '#333';
+            }
+        }
+
+        function solve() {
+            const initialMatrix = readMatrixFromDOM();
+            const N = parseInt(numEquationsInput.value);
+            
+            // 1. Clear previous results and display processing message
+            solutionValuesUl.innerHTML = '';
+            rrefMatrixP.textContent = '';
+            stepsOutputPre.textContent = 'Processing steps...';
+            solutionTypeP.textContent = 'Processing steps...';
+
+            if (!initialMatrix) {
+                solutionTypeP.textContent = 'Error: Please enter valid data.';
+                return;
+            }
+            
+            // 2. Execute the algorithm
+            const result = solveGaussJordanWithSteps(initialMatrix);
+            
+            // 3. Display Steps FIRST
+            stepsOutputPre.textContent = result.steps.join('\n\n');
+
+            // 4. Display Final RREF Matrix
+            rrefMatrixP.textContent = 'Final Reduced Row Echelon Form (RREF):\n' + formatMatrix(result.matrix);
+
+            // 5. Display Solution Type
+            solutionTypeP.innerHTML = `Solution Type: <span style="color: ${getSolutionColor(result.solutionType)};">${getSolutionText(result.solutionType)}</span>`;
+
+            // 6. Display Variable Values
+            if (result.solutionType === 'Unique Solution' && result.solution) {
+                let solutionHTML = '';
+                result.solution.forEach((val, index) => {
+                    const roundedVal = Math.round(val * 1000) / 1000;
+                    solutionHTML += `<li>x_${index + 1} = ${roundedVal}</li>`;
+                });
+                solutionValuesUl.innerHTML = solutionHTML;
+            } else if (result.solutionType === 'Infinitely Many Solutions') {
+                 solutionValuesUl.innerHTML = `<li>The system has infinite solutions. The solution set depends on the free variables.</li>`;
+            } else if (result.solutionType === 'No Solution') {
+                 solutionValuesUl.innerHTML = `<li>The system is inconsistent.</li>`;
+            }
+        }
+    </script>
+</body>
+</html>
